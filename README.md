@@ -244,15 +244,26 @@ git clone https://github.com/gabrielleobono/VitalLink.git
 cd VitalLink
 flutter pub get
 
-2. Configuration locale
+2. Configuration locale et production du scan IA
 
-Ajoutez votre clé d'API Rodium locale (strictement ignorée par Git, jamais intégrée dans un APK distribué) :
+Le scan ne simule plus de résultat lorsque le service est indisponible. Il affiche une erreur adaptée à la situation.
+
+En local uniquement, vous pouvez appeler Rodium directement avec une clé d'API. Ne publiez jamais un APK construit avec cette clé :
 
 # Soit dans un fichier .env à la racine :
 RODIUM_API_KEY=votre_cle_locale_rodium
 
 # Soit via --dart-define lors du lancement :
 flutter run --dart-define=RODIUM_API_KEY=votre_cle_locale_rodium
+
+Pour la production, utilisez obligatoirement un proxy backend. Le proxy reçoit le même format de requête, conserve `RODIUM_API_KEY` côté serveur et appelle Rodium. L'application ne contient alors aucun secret :
+
+flutter build appbundle --release \
+  --dart-define=RODIUM_PROXY_URL=https://votre-domaine.example/api/prescription-scan
+
+Le proxy doit retourner une réponse JSON compatible avec l'API Chat Completions, notamment `choices[0].message.content`. Il doit aussi limiter la taille des images, appliquer une authentification serveur si nécessaire et ne pas journaliser les images ni les ordonnances.
+
+Un APK ou un AAB de production ne doit jamais être construit avec `RODIUM_API_KEY`. Une clé incluse dans une application mobile peut être extraite.
 
 3. Exécution
 
