@@ -30,6 +30,8 @@ class ScanController extends Notifier<ScanState> {
 
   /// Sélectionne une image depuis la caméra ou la galerie et lance le scan
   Future<void> pickAndScan(ImageSource source) async {
+    if (state.isLoading) return;
+
     try {
       final pickedFile = await _picker.pickImage(
         source: source,
