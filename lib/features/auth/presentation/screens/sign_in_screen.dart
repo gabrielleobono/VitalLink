@@ -10,12 +10,8 @@ import '../../data/datasources/africa_locations.dart';
 
 enum _SignInStep { phone, otp }
 
-/// Écran "Sign In" (Figma) : connexion par téléphone + code SMS (Firebase
-/// Phone Auth), ou accès immédiat sans compte ("Mode Invité").
-///
-/// Tant que le plan Blaze n'est pas activé, seuls les numéros de test
-/// configurés dans Firebase Console (Authentication > Sign-in method >
-/// Phone > Numéros de test) reçoivent un code — aucun vrai SMS n'est envoyé.
+/// Écran de connexion par téléphone + code SMS (Firebase Phone Auth), avec
+/// possibilité de poursuivre en mode invité.
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
 
@@ -354,24 +350,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 style: TextStyle(fontSize: 12, color: palette.textSecondary),
               ),
               const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.tealLight,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'Numéro de test (évaluateurs) : +237 6 00 00 00 00',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.tealPrimary,
-                  ),
-                ),
-              ),
               if (_errorMessage != null) ...[
                 const SizedBox(height: 10),
                 Text(
@@ -429,24 +407,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 style: TextStyle(fontSize: 12, color: palette.textSecondary),
               ),
               const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.tealLight,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'Code de test (évaluateurs) : 000000',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.tealPrimary,
-                  ),
-                ),
-              ),
               const SizedBox(height: 8),
               TextField(
                 controller: _codeController,

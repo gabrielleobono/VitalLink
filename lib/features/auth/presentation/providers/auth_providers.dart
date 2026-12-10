@@ -71,6 +71,9 @@ class PhoneAuthController {
   }
 
   Future<void> signOut() => _ref.read(authRepositoryProvider).signOut();
+
+  Future<void> deleteAccount() =>
+      _ref.read(authRepositoryProvider).deleteAccount();
 }
 
 final phoneAuthControllerProvider = Provider<PhoneAuthController>((ref) {
