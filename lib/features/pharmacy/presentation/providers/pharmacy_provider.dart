@@ -4,7 +4,7 @@ import '../../../profile/presentation/providers/profile_providers.dart';
 import '../../data/models/pharmacy.dart';
 import '../../data/repositories/pharmacy_repository.dart';
 
-enum PharmacyFilter { all, onDutyOnly }
+enum PharmacyFilter { openNow, onDutyOnly }
 
 final pharmacyRepositoryProvider = Provider<PharmacyRepository>((ref) {
   return PharmacyRepository();
@@ -47,7 +47,7 @@ final pharmacySearchQueryProvider =
 
 class PharmacyFilterNotifier extends Notifier<PharmacyFilter> {
   @override
-  PharmacyFilter build() => PharmacyFilter.all;
+  PharmacyFilter build() => PharmacyFilter.openNow;
 
   void setFilter(PharmacyFilter f) => state = f;
 }
@@ -56,6 +56,11 @@ final pharmacyFilterProvider =
     NotifierProvider<PharmacyFilterNotifier, PharmacyFilter>(
       PharmacyFilterNotifier.new,
     );
+
+/// Rayon de recherche par défaut : 10 km, utile en zone urbaine sans exclure
+/// les quartiers voisins. Si la position est indisponible, aucune coupure
+/// artificielle n’est appliquée et la liste officielle reste visible.
+const pharmacySearchRadiusInMeters = 10000.0;
 
 final rawPharmaciesStreamProvider = StreamProvider.autoDispose<List<Pharmacy>>((
   ref,
@@ -69,7 +74,7 @@ final rawPharmaciesStreamProvider = StreamProvider.autoDispose<List<Pharmacy>>((
   yield* repo.watchPharmacies(country: profile.country, region: profile.region);
 });
 
-/// Toutes les pharmacies du secteur (données réelles ou repli), sans la
+/// Toutes les pharmacies officielles du secteur, sans la
 /// recherche texte ni le filtre "de garde uniquement" appliqués — sert à
 /// calculer des stats globales (ex: compteur "de garde actives") qui ne
 /// doivent pas varier avec ce que l'utilisateur tape ou filtre.
@@ -100,6 +105,19 @@ final filteredPharmaciesProvider = Provider<List<Pharmacy>>((ref) {
     return pharmacy;
   }).toList();
 
+  if (userPos != null) {
+    list = list
+        .where(
+          (pharmacy) =>
+              pharmacy.distanceInMeters != null &&
+              pharmacy.distanceInMeters! <= pharmacySearchRadiusInMeters,
+        )
+        .toList();
+  }
+
+  // Les pharmacies fermées et non de garde ne sont jamais affichées.
+  list = list.where((pharmacy) => pharmacy.isOpen || pharmacy.isOnDuty).toList();
+
   // Filtrage : Officines de garde confirmée uniquement
   if (filter == PharmacyFilter.onDutyOnly) {
     list = list.where((p) => p.isOnDuty).toList();
@@ -111,10 +129,7 @@ final filteredPharmaciesProvider = Provider<List<Pharmacy>>((ref) {
       final matchName = p.name.toLowerCase().contains(query);
       final matchAddr = p.address.toLowerCase().contains(query);
       final matchNeigh = p.neighborhood.toLowerCase().contains(query);
-      final matchMed = p.availableMedicines.any(
-        (m) => m.toLowerCase().contains(query),
-      );
-      return matchName || matchAddr || matchNeigh || matchMed;
+      return matchName || matchAddr || matchNeigh;
     }).toList();
   }
 

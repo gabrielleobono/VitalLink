@@ -3,16 +3,15 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../data/rodium_prescription_scanner.dart';
+import '../data/opensource_prescription_scanner.dart';
 import '../domain/prescription_scanner.dart';
 import 'scan_state.dart';
 
-/// Provider pour l'instance du scanner
+/// Provider pour l’instance du scanner open source auto-hébergé.
 final prescriptionScannerProvider = Provider<PrescriptionScanner>((ref) {
-  return RodiumPrescriptionScanner();
+  return OpenSourcePrescriptionScanner();
 });
 
-/// Provider d'état pour le controller (Riverpod 3)
 final scanControllerProvider = NotifierProvider<ScanController, ScanState>(
   ScanController.new,
 );
@@ -28,7 +27,7 @@ class ScanController extends Notifier<ScanState> {
     return const ScanState();
   }
 
-  /// Sélectionne une image depuis la caméra ou la galerie et lance le scan
+  /// Sélectionne une image depuis la caméra ou la galerie et lance le scan.
   Future<void> pickAndScan(ImageSource source) async {
     if (state.isLoading) return;
 
@@ -43,20 +42,16 @@ class ScanController extends Notifier<ScanState> {
       if (pickedFile == null) return;
 
       final file = File(pickedFile.path);
-
-      state = state.copyWith(
-        status: ScanStatus.loading,
-        selectedImage: file,
-        errorMessage: null,
-      );
+      state = ScanState(status: ScanStatus.loading, selectedImage: file);
 
       final result = await _scanner.scan(file);
-
-      state = state.copyWith(
+      state = ScanState(
         status: ScanStatus.success,
+        selectedImage: file,
         scanResult: result,
-        editedMedicineName: result.medicineName,
-        errorMessage: null,
+        editedMedicineNames: result.medicines
+            .map((medicine) => medicine.name)
+            .toList(),
       );
     } catch (e) {
       state = state.copyWith(
@@ -66,12 +61,13 @@ class ScanController extends Notifier<ScanState> {
     }
   }
 
-  /// Permet à l'utilisateur de corriger le nom du médicament détecté
-  void updateMedicineName(String newName) {
-    state = state.copyWith(editedMedicineName: newName.trim());
+  void updateMedicineName(int index, String newName) {
+    final names = [...state.editedMedicineNames];
+    if (index < 0 || index >= names.length) return;
+    names[index] = newName.trim();
+    state = state.copyWith(editedMedicineNames: names);
   }
 
-  /// Réinitialise la capture pour scanner une nouvelle ordonnance
   void reset() {
     state = const ScanState();
   }

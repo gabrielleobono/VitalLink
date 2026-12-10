@@ -4,8 +4,10 @@ class Pharmacy {
   final String address;
   final String neighborhood;
   final String phoneNumber;
+  final String whatsappNumber;
   final double latitude;
   final double longitude;
+  final bool isOpen;
   final bool isOnDuty;
   final String dutySchedule;
   final bool isVerified;
@@ -21,8 +23,10 @@ class Pharmacy {
     required this.address,
     required this.neighborhood,
     required this.phoneNumber,
+    this.whatsappNumber = '',
     required this.latitude,
     required this.longitude,
+    this.isOpen = false,
     required this.isOnDuty,
     required this.dutySchedule,
     this.isVerified = true,
@@ -48,8 +52,10 @@ class Pharmacy {
       address: map['address'] as String? ?? '',
       neighborhood: map['neighborhood'] as String? ?? '',
       phoneNumber: map['phoneNumber'] as String? ?? '',
+      whatsappNumber: map['whatsappNumber'] as String? ?? '',
       latitude: (map['latitude'] as num?)?.toDouble() ?? 0.0,
       longitude: (map['longitude'] as num?)?.toDouble() ?? 0.0,
+      isOpen: map['isOpen'] as bool? ?? (map['isOnDuty'] as bool? ?? false),
       isOnDuty: map['isOnDuty'] as bool? ?? false,
       dutySchedule: map['dutySchedule'] as String? ?? '',
       isVerified: map['isVerified'] as bool? ?? true,
@@ -74,8 +80,10 @@ class Pharmacy {
       'address': address,
       'neighborhood': neighborhood,
       'phoneNumber': phoneNumber,
+      'whatsappNumber': whatsappNumber,
       'latitude': latitude,
       'longitude': longitude,
+      'isOpen': isOpen,
       'isOnDuty': isOnDuty,
       'dutySchedule': dutySchedule,
       'isVerified': isVerified,
@@ -93,8 +101,10 @@ class Pharmacy {
       address: address,
       neighborhood: neighborhood,
       phoneNumber: phoneNumber,
+      whatsappNumber: whatsappNumber,
       latitude: latitude,
       longitude: longitude,
+      isOpen: isOpen,
       isOnDuty: isOnDuty,
       dutySchedule: dutySchedule,
       isVerified: isVerified,

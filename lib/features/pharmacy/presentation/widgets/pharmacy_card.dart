@@ -6,8 +6,13 @@ import '../../data/models/pharmacy.dart';
 
 class PharmacyCard extends StatelessWidget {
   final Pharmacy pharmacy;
+  final List<String> medicines;
 
-  const PharmacyCard({super.key, required this.pharmacy});
+  const PharmacyCard({
+    super.key,
+    required this.pharmacy,
+    this.medicines = const [],
+  });
 
   Future<void> _makeCall(BuildContext context) async {
     final phone = pharmacy.phoneNumber.replaceAll(RegExp(r'\s+'), '');
@@ -35,6 +40,86 @@ class PharmacyCard extends StatelessWidget {
     );
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _openWhatsApp(BuildContext context) async {
+    final phone =
+        (pharmacy.whatsappNumber.isNotEmpty
+                ? pharmacy.whatsappNumber
+                : pharmacy.phoneNumber)
+            .replaceAll(RegExp(r'[^0-9]'), '');
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Numéro WhatsApp non disponible')),
+      );
+      return;
+    }
+
+    final lines = medicines.isEmpty
+        ? '- [Nom du médicament]'
+        : medicines.map((medicine) => '- $medicine').join('\n');
+    final controller = TextEditingController(
+      text:
+          'Bonjour ,\n\n'
+          'Je recherche les médicaments suivants :\n\n'
+          '$lines\n\n'
+          'Pouvez-vous me confirmer leur disponibilité et le prix, s’il vous plaît ?\n\n'
+          'Merci.',
+    );
+
+    final shouldOpen = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Message WhatsApp',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Vérifiez ou corrigez le message avant de l’envoyer.',
+              style: TextStyle(color: Colors.black54),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              minLines: 8,
+              maxLines: 12,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: () => Navigator.of(context).pop(true),
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('Ouvrir WhatsApp'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final message = controller.text.trim();
+    controller.dispose();
+    if (shouldOpen != true || message.isEmpty) return;
+
+    final uri = Uri.https('wa.me', '/$phone', {'text': message});
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+        context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible d’ouvrir WhatsApp')),
+      );
     }
   }
 
@@ -260,6 +345,30 @@ class PharmacyCard extends StatelessWidget {
                         color: AppColors.tealPrimary.withValues(alpha: 0.2),
                       ),
                       elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 42,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _openWhatsApp(context),
+                    icon: const Icon(Icons.chat, size: 17),
+                    label: const Text(
+                      'WhatsApp',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF128C7E),
+                      side: const BorderSide(color: Color(0xFF128C7E)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),

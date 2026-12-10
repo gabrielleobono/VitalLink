@@ -8,36 +8,42 @@ import '../domain/prescription_scan.dart';
 import '../domain/prescription_scanner.dart';
 import 'scan_exception.dart';
 
-/// Scanner d'ordonnance compatible avec un proxy backend de production.
+/// Scanner basé sur un modèle de vision open source auto-hébergé.
 ///
-/// En production, passer uniquement RODIUM_PROXY_URL. La clé Rodium reste
-/// alors sur le serveur et n'est jamais embarquée dans l'APK.
-class RodiumPrescriptionScanner implements PrescriptionScanner {
+/// L'endpoint doit exposer le format OpenAI Chat Completions, par exemple
+/// Ollama (/v1/chat/completions) ou vLLM. Aucune clé payante n'est requise.
+class OpenSourcePrescriptionScanner implements PrescriptionScanner {
   final http.Client _client;
-  final String _apiKey;
   final String _endpoint;
+  final String _apiKey;
+  final String _model;
 
-  static const String _defaultEndpoint =
-      'https://api.rodiumai.io/v1/chat/completions';
-  static const Duration _requestTimeout = Duration(seconds: 45);
+  static const Duration _requestTimeout = Duration(seconds: 60);
 
-  RodiumPrescriptionScanner({
+  OpenSourcePrescriptionScanner({
     http.Client? client,
-    String? apiKey,
     String? endpoint,
+    String? apiKey,
+    String? model,
   }) : _client = client ?? http.Client(),
-       _apiKey =
-           apiKey ??
-           const String.fromEnvironment('RODIUM_API_KEY', defaultValue: ''),
        _endpoint =
            endpoint ??
-           const String.fromEnvironment('RODIUM_PROXY_URL', defaultValue: '');
+           const String.fromEnvironment('SCAN_API_URL', defaultValue: ''),
+       _apiKey =
+           apiKey ??
+           const String.fromEnvironment('SCAN_API_KEY', defaultValue: ''),
+       _model =
+           model ??
+           const String.fromEnvironment(
+             'SCAN_MODEL',
+             defaultValue: 'qwen2.5vl:7b',
+           );
 
   @override
   Future<PrescriptionScan> scan(File imageFile) async {
-    if (_endpoint.isEmpty && _apiKey.isEmpty) {
+    if (_endpoint.trim().isEmpty) {
       throw const ScanException(
-        'Le service de scan n’est pas configuré. Réessayez plus tard.',
+        'Le service de scan open source n’est pas configuré. Réessayez plus tard.',
       );
     }
 
@@ -54,17 +60,17 @@ class RodiumPrescriptionScanner implements PrescriptionScanner {
       );
     }
 
-    final base64Image = base64Encode(bytes);
     final body = jsonEncode({
-      'model': 'google/gemini-2.5-flash',
+      'model': _model,
       'messages': [
         {
           'role': 'system',
           'content':
-              'Tu es un assistant médical d’extraction d’ordonnances pour l’Afrique francophone. '
-              'Extrais le premier médicament principal avec son dosage et son conditionnement. '
-              'Ne devine jamais une information illisible. Réponds UNIQUEMENT par un objet JSON valide : '
-              '{"medicine_name":"...","dosage":"...","packaging":"...","confidence":0.95}',
+              'Tu es un assistant d’extraction de médicaments pour l’Afrique francophone. '
+              'Lis uniquement les informations visibles sur l’image. Ne devine jamais. '
+              'Réponds uniquement avec un objet JSON valide, sans Markdown : '
+              '{"medicines":[{"name":"...","dosage":"...",'
+              '"packaging":"..."}],"confidence":0.0}',
         },
         {
           'role': 'user',
@@ -72,36 +78,36 @@ class RodiumPrescriptionScanner implements PrescriptionScanner {
             {
               'type': 'text',
               'text':
-                  'Analyse cette ordonnance médicale et identifie le nom exact du médicament, le dosage et le conditionnement.',
+                  'Identifie tous les médicaments lisibles. Retourne leur nom, dosage '
+                  'et conditionnement, ainsi que ta confiance entre 0 et 1. '
+                  'Utilise null pour une information illisible.',
             },
             {
               'type': 'image_url',
-              'image_url': {'url': 'data:image/jpeg;base64,$base64Image'},
+              'image_url': {
+                'url':
+                    'data:${_mimeType(imageFile.path)};base64,${base64Encode(bytes)}',
+              },
             },
           ],
         },
       ],
-      'temperature': 0.1,
-      'max_tokens': 1000,
+      'temperature': 0.0,
+      'max_tokens': 400,
       'response_format': {'type': 'json_object'},
     });
 
-    final headers = <String, String>{'Content-Type': 'application/json'};
-    // Avec un proxy, aucune clé secrète n'est envoyée depuis l'application.
-    if (_endpoint.isEmpty) {
-      headers['Authorization'] = 'Bearer $_apiKey';
-    }
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      if (_apiKey.trim().isNotEmpty) 'Authorization': 'Bearer $_apiKey',
+    };
 
     try {
       final response = await _client
-          .post(
-            Uri.parse(_endpoint.isEmpty ? _defaultEndpoint : _endpoint),
-            headers: headers,
-            body: body,
-          )
+          .post(Uri.parse(_endpoint), headers: headers, body: body)
           .timeout(_requestTimeout);
 
-      if (response.statusCode != 200) {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
         throw _exceptionForStatus(response.statusCode);
       }
 
@@ -136,7 +142,7 @@ class RodiumPrescriptionScanner implements PrescriptionScanner {
       case 401:
       case 403:
         return const ScanException(
-          'Le service de scan est temporairement indisponible. Réessayez plus tard.',
+          'Le service de scan refuse la requête. Vérifiez sa configuration.',
         );
       case 408:
       case 504:
@@ -145,7 +151,7 @@ class RodiumPrescriptionScanner implements PrescriptionScanner {
         );
       case 429:
         return const ScanException(
-          'Le service de scan est très sollicité. Attendez un peu puis réessayez.',
+          'Le service de scan est momentanément chargé. Attendez un peu puis réessayez.',
         );
       case 500:
       case 502:
@@ -183,8 +189,26 @@ class RodiumPrescriptionScanner implements PrescriptionScanner {
       );
     }
 
-    final medicineName = parsed['medicine_name'];
-    if (medicineName is! String || medicineName.trim().isEmpty) {
+    final rawMedicines = parsed['medicines'];
+    if (rawMedicines is! List) {
+      throw const ScanException(
+        'Aucun médicament n’a pu être identifié. Vérifiez la photo de l’ordonnance.',
+      );
+    }
+
+    final medicines = rawMedicines
+        .whereType<Map>()
+        .map(
+          (medicine) => ScannedMedicine(
+            name: _requiredString(medicine['name']),
+            dosage: _optionalString(medicine['dosage']),
+            packaging: _optionalString(medicine['packaging']),
+          ),
+        )
+        .where((medicine) => medicine.name.isNotEmpty)
+        .toList();
+
+    if (medicines.isEmpty) {
       throw const ScanException(
         'Aucun médicament n’a pu être identifié. Vérifiez la photo de l’ordonnance.',
       );
@@ -195,16 +219,29 @@ class RodiumPrescriptionScanner implements PrescriptionScanner {
         ? rawConfidence.toDouble().clamp(0.0, 1.0).toDouble()
         : 0.0;
 
-    return PrescriptionScan(
-      medicineName: medicineName.trim(),
-      dosage: _optionalString(parsed['dosage']),
-      packaging: _optionalString(parsed['packaging']),
-      confidence: confidence,
-    );
+    return PrescriptionScan(medicines: medicines, confidence: confidence);
+  }
+
+  String _requiredString(Object? value) {
+    return value is String ? value.trim() : '';
   }
 
   String? _optionalString(Object? value) {
     if (value is! String || value.trim().isEmpty) return null;
     return value.trim();
+  }
+
+  String _mimeType(String path) {
+    switch (path.toLowerCase().split('.').last) {
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      case 'heic':
+      case 'heif':
+        return 'image/heic';
+      default:
+        return 'image/jpeg';
+    }
   }
 }
