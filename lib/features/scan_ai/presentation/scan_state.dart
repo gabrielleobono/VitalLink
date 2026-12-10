@@ -9,14 +9,14 @@ class ScanState {
   final File? selectedImage;
   final PrescriptionScan? scanResult;
   final String? errorMessage;
-  final String editedMedicineName;
+  final List<String> editedMedicineNames;
 
   const ScanState({
     this.status = ScanStatus.initial,
     this.selectedImage,
     this.scanResult,
     this.errorMessage,
-    this.editedMedicineName = '',
+    this.editedMedicineNames = const [],
   });
 
   bool get isLoading => status == ScanStatus.loading;
@@ -28,14 +28,14 @@ class ScanState {
     File? selectedImage,
     PrescriptionScan? scanResult,
     String? errorMessage,
-    String? editedMedicineName,
+    List<String>? editedMedicineNames,
   }) {
     return ScanState(
       status: status ?? this.status,
       selectedImage: selectedImage ?? this.selectedImage,
       scanResult: scanResult ?? this.scanResult,
       errorMessage: errorMessage,
-      editedMedicineName: editedMedicineName ?? this.editedMedicineName,
+      editedMedicineNames: editedMedicineNames ?? this.editedMedicineNames,
     );
   }
 }

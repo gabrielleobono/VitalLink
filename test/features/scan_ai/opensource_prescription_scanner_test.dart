@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:vitallink/features/scan_ai/data/rodium_prescription_scanner.dart';
+import 'package:vitallink/features/scan_ai/data/opensource_prescription_scanner.dart';
 import 'package:vitallink/features/scan_ai/data/scan_exception.dart';
 
 class _FakeClient extends http.BaseClient {
@@ -39,7 +39,7 @@ void main() {
   test(
     'ne simule aucun résultat lorsque le service est mal configuré',
     () async {
-      final scanner = RodiumPrescriptionScanner(endpoint: '', apiKey: '');
+      final scanner = OpenSourcePrescriptionScanner(endpoint: '', apiKey: '');
 
       expect(
         () => scanner.scan(imageFile),
@@ -55,23 +55,24 @@ void main() {
   );
 
   test('analyse une réponse valide du proxy', () async {
-    final scanner = RodiumPrescriptionScanner(
+    final scanner = OpenSourcePrescriptionScanner(
       endpoint: 'https://proxy.example/scan',
       client: _FakeClient(
         200,
         body:
-            '{"choices":[{"message":{"content":"{\\"medicine_name\\":\\"Paracétamol\\",\\"confidence\\":0.91}"}}]}',
+            '{"choices":[{"message":{"content":"{\\"medicines\\":[{\\"name\\":\\"Paracétamol\\",\\"dosage\\":\\"500 mg\\"}],\\"confidence\\":0.91}"}}]}',
       ),
     );
 
     final result = await scanner.scan(imageFile);
 
-    expect(result.medicineName, 'Paracétamol');
+    expect(result.medicines.single.name, 'Paracétamol');
+    expect(result.medicines.single.dosage, '500 mg');
     expect(result.confidence, 0.91);
   });
 
   test('retourne un message adapté au quota du service', () async {
-    final scanner = RodiumPrescriptionScanner(
+    final scanner = OpenSourcePrescriptionScanner(
       endpoint: 'https://proxy.example/scan',
       client: _FakeClient(429),
     );
@@ -82,7 +83,7 @@ void main() {
         isA<ScanException>().having(
           (error) => error.message,
           'message',
-          contains('très sollicité'),
+          contains('momentanément chargé'),
         ),
       ),
     );

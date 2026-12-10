@@ -2,8 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Donne à Vita des réactions générées par IA (même backend Rodium que
-/// `scan_ai`, modèle Gemini 2.5 Flash) pendant le quiz d'éligibilité.
+/// Donne à Vita des réactions générées par un modèle open source pendant le quiz.
 ///
 /// Ne porte jamais la logique métier : les questions, les seuils et le
 /// disclaimer restent fixes et déterministes ailleurs. Retourne toujours
@@ -14,12 +13,15 @@ class VitaAiService {
     : _client = client ?? http.Client(),
       _apiKey =
           apiKey ??
-          const String.fromEnvironment('RODIUM_API_KEY', defaultValue: '');
+          const String.fromEnvironment('AI_API_KEY', defaultValue: '');
 
   final http.Client _client;
   final String _apiKey;
 
-  static const _endpoint = 'https://api.rodiumai.io/v1/chat/completions';
+  static const _endpoint = String.fromEnvironment(
+    'AI_API_URL',
+    defaultValue: '',
+  );
   static const _systemPrompt =
       "Tu es Vita, l'assistante conviviale de l'app VitalLink qui guide un "
       "quiz d'éligibilité au don de sang. Réagis en une phrase courte (12 "
@@ -28,7 +30,7 @@ class VitaAiService {
       "uniquement par la phrase, sans guillemets.";
 
   Future<String?> _complete(String userPrompt) async {
-    if (_apiKey.isEmpty) return null;
+    if (_apiKey.isEmpty || _endpoint.isEmpty) return null;
     try {
       final response = await _client
           .post(
@@ -38,7 +40,10 @@ class VitaAiService {
               'Authorization': 'Bearer $_apiKey',
             },
             body: jsonEncode({
-              'model': 'google/gemini-2.5-flash',
+              'model': const String.fromEnvironment(
+                'AI_TEXT_MODEL',
+                defaultValue: 'qwen2.5:7b',
+              ),
               'messages': [
                 {'role': 'system', 'content': _systemPrompt},
                 {'role': 'user', 'content': userPrompt},
@@ -48,7 +53,7 @@ class VitaAiService {
             }),
           )
           .timeout(const Duration(seconds: 5));
-      if (response.statusCode != 200) return null;
+      if (response.statusCode < 200 || response.statusCode >= 300) return null;
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       final choice = data['choices']?[0];
       // Coupé par la limite de tokens avant la fin de la phrase : on

@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Connexion Internet (API Rodium, Firestore, Cloud) -->
+    <!-- Connexion Internet (service IA open source, Firestore, Cloud) -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
     <!-- Géolocalisation des pharmacies et alertes urgentes -->

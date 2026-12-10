@@ -17,9 +17,6 @@ class ScanScreen extends ConsumerWidget {
     final scanState = ref.watch(scanControllerProvider);
     final controller = ref.read(scanControllerProvider.notifier);
 
-    final currentMedicineName = scanState.editedMedicineName.isNotEmpty
-        ? scanState.editedMedicineName
-        : (scanState.scanResult?.medicineName ?? '');
     final palette = context.palette;
 
     return Scaffold(
@@ -78,7 +75,6 @@ class ScanScreen extends ConsumerWidget {
                         scanState: scanState,
                         controller: controller,
                         result: scanState.scanResult!,
-                        medicineName: currentMedicineName,
                       ),
 
                     if (scanState.hasError) ...[
@@ -92,7 +88,7 @@ class ScanScreen extends ConsumerWidget {
             ),
 
             if (scanState.isSuccess && scanState.scanResult != null)
-              _buildBottomBar(context, palette),
+              _buildBottomBar(context, palette, scanState),
           ],
         ),
       ),
@@ -193,7 +189,6 @@ class ScanScreen extends ConsumerWidget {
     required ScanState scanState,
     required ScanController controller,
     required PrescriptionScan result,
-    required String medicineName,
   }) {
     return Container(
       padding: const EdgeInsets.all(18),
@@ -277,7 +272,7 @@ class ScanScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'Libellé pharmaceutique vérifiable',
+            'Médicaments détectés — vérifiez avant de chercher une pharmacie',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -285,28 +280,43 @@ class ScanScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: TextFormField(
-              initialValue: medicineName,
-              onChanged: controller.updateMedicineName,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
+          ...result.medicines.asMap().entries.map((entry) {
+            final index = entry.key;
+            final medicine = entry.value;
+            final name = index < scanState.editedMedicineNames.length
+                ? scanState.editedMedicineNames[index]
+                : medicine.name;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: TextFormField(
+                  key: ValueKey('${medicine.name}-$index'),
+                  initialValue: name,
+                  onChanged: (value) =>
+                      controller.updateMedicineName(index, value),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0F172A),
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Médicament ${index + 1}',
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
+                ),
               ),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(vertical: 12),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
+            );
+          }),
           Row(
             children: [
               const Icon(Icons.info, size: 14, color: Color(0xFF3B82F6)),
@@ -345,7 +355,12 @@ class ScanScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        result.dosage ?? 'Non précisé',
+                        result.medicines
+                            .map(
+                              (medicine) =>
+                                  medicine.dosage ?? 'Dosage non précisé',
+                            )
+                            .join('\n'),
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -376,7 +391,11 @@ class ScanScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        result.packaging ?? 'Non précisé',
+                        result.medicines
+                            .map(
+                              (medicine) => medicine.packaging ?? 'Non précisé',
+                            )
+                            .join('\n'),
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -461,7 +480,11 @@ class ScanScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildBottomBar(BuildContext context, AppPalette palette) {
+  Widget _buildBottomBar(
+    BuildContext context,
+    AppPalette palette,
+    ScanState scanState,
+  ) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: BoxDecoration(
@@ -475,7 +498,26 @@ class ScanScreen extends ConsumerWidget {
             width: double.infinity,
             height: 52,
             child: ElevatedButton(
-              onPressed: () => context.go(AppRoutes.pharmacies),
+              onPressed: () {
+                final medicines = <String>[];
+                for (
+                  var index = 0;
+                  index < scanState.editedMedicineNames.length;
+                  index++
+                ) {
+                  final name = scanState.editedMedicineNames[index].trim();
+                  if (name.isEmpty) continue;
+                  final dosage = scanState.scanResult!.medicines[index].dosage;
+                  medicines.add(
+                    dosage == null || dosage.isEmpty ? name : '$name $dosage',
+                  );
+                }
+                final uri = Uri(
+                  path: AppRoutes.pharmacies,
+                  queryParameters: {'medicines': medicines.join('|')},
+                );
+                context.go(uri.toString());
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
                 foregroundColor: Colors.white,

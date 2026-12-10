@@ -11,7 +11,9 @@ import '../widgets/pharmacy_card.dart';
 import '../widgets/sector_map_preview.dart';
 
 class PharmacyListScreen extends ConsumerStatefulWidget {
-  const PharmacyListScreen({super.key});
+  final List<String> medicines;
+
+  const PharmacyListScreen({super.key, this.medicines = const []});
 
   @override
   ConsumerState<PharmacyListScreen> createState() => _PharmacyListScreenState();
@@ -39,6 +41,7 @@ class _PharmacyListScreenState extends ConsumerState<PharmacyListScreen> {
     final cityLabel = profile != null && profile.city.isNotEmpty
         ? profile.city
         : 'votre secteur';
+    final medicines = widget.medicines;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -175,23 +178,23 @@ class _PharmacyListScreenState extends ConsumerState<PharmacyListScreen> {
                     onTap: () {
                       ref
                           .read(pharmacyFilterProvider.notifier)
-                          .setFilter(PharmacyFilter.all);
+                          .setFilter(PharmacyFilter.openNow);
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       decoration: BoxDecoration(
-                        color: activeFilter == PharmacyFilter.all
+                        color: activeFilter == PharmacyFilter.openNow
                             ? AppColors.tealPrimary
                             : AppColors.softBlue,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        'Toutes les officines',
+                        'Ouverte maintenant',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: activeFilter == PharmacyFilter.all
+                          color: activeFilter == PharmacyFilter.openNow
                               ? Colors.white
                               : AppColors.tealPrimary,
                         ),
@@ -217,7 +220,7 @@ class _PharmacyListScreenState extends ConsumerState<PharmacyListScreen> {
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        'De garde uniquement',
+                        'Officine de garde',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
@@ -312,6 +315,27 @@ class _PharmacyListScreenState extends ConsumerState<PharmacyListScreen> {
           ),
           const SizedBox(height: 12),
 
+          if (medicines.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.softBlue,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  'Médicaments à demander : ${medicines.join(', ')}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.tealPrimary,
+                  ),
+                ),
+              ),
+            ),
+          if (medicines.isNotEmpty) const SizedBox(height: 12),
+
           // Liste des pharmacies
           if (pharmacies.isEmpty)
             Padding(
@@ -346,7 +370,7 @@ class _PharmacyListScreenState extends ConsumerState<PharmacyListScreen> {
                   horizontal: 16,
                   vertical: 6,
                 ),
-                child: PharmacyCard(pharmacy: p),
+                child: PharmacyCard(pharmacy: p, medicines: medicines),
               ),
             ),
 

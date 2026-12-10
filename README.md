@@ -46,7 +46,7 @@ Le MVP regroupe l'ensemble des fonctionnalités livrées et validées pour la d�
     Tableau de Compatibilité Universelle : Matrice hématologique complète consultable à tout moment, fonctionnant sans connexion Internet.
     Avertissement Éthique & Légal : Mention systématique rappelant que le guide est informatif et que seul le personnel médical sur place valide l'aptitude finale.
 
-### D. Scanner Médical IA (Rodium AI)
+### D. Scanner Médical IA (modèle open source)
 
     Capture Photo : Prise de vue directe ou sélection dans la galerie d'une ordonnance papier ou d'une boîte de médicament.
     Extraction Multimodale par Vision : Identification automatique du nom commercial du médicament et de sa DCI (Dénomination Commune Internationale).
@@ -118,7 +118,7 @@ lib/
 │   │   ├── data/
 │   │   ├── domain/
 │   │   └── presentation/
-│   └── scan_ai/            # Scanner ordonnances / médicaments (Rodium AI)
+│   └── scan_ai/            # Scanner ordonnances / médicaments (modèle de vision open source)
 │       ├── data/
 │       ├── domain/
 │       └── presentation/
@@ -234,7 +234,7 @@ Engagement des donneurs en temps réel :
     Services Firebase : firebase_core, firebase_auth (OTP), cloud_firestore, firebase_messaging
     Modules IA :
         Quiz Éligibilité Donneur : Service IA en ligne (VitaAIService)
-        Scanner Ordonnances & Boîtes : Vision API Rodium AI (http, image_picker)
+        Scanner Ordonnances & Boîtes : Modèle de vision open source auto-hébergé compatible OpenAI (http, image_picker)
     Cartographie & Téléphonie : geolocator, geoflutterfire_plus, url_launcher
 
  Installation & Démarrage
@@ -244,26 +244,27 @@ git clone https://github.com/gabrielleobono/VitalLink.git
 cd VitalLink
 flutter pub get
 
-2. Configuration locale et production du scan IA
+2. Configuration du scan IA open source
 
-Le scan ne simule plus de résultat lorsque le service est indisponible. Il affiche une erreur adaptée à la situation.
+Le scanner n'utilise aucun fournisseur payant et ne simule aucun résultat. Il appelle un modèle de vision open source auto-hébergé, par exemple Qwen2.5-VL via Ollama ou vLLM, avec le format OpenAI Chat Completions.
 
-En local uniquement, vous pouvez appeler Rodium directement avec une clé d'API. Ne publiez jamais un APK construit avec cette clé :
+Le serveur doit exposer une route `/v1/chat/completions` et retourner `choices[0].message.content` sous forme d'objet JSON contenant `medicine_name`, `dosage`, `packaging` et `confidence`. Il ne doit pas journaliser les images ni les ordonnances.
 
-# Soit dans un fichier .env à la racine :
-RODIUM_API_KEY=votre_cle_locale_rodium
+Lancer l'application avec l'endpoint de votre serveur :
 
-# Soit via --dart-define lors du lancement :
-flutter run --dart-define=RODIUM_API_KEY=votre_cle_locale_rodium
+```bash
+flutter run \
+  --dart-define=SCAN_API_URL=https://votre-domaine.example/v1/chat/completions \
+  --dart-define=SCAN_MODEL=qwen2.5vl:7b
+```
 
-Pour la production, utilisez obligatoirement un proxy backend. Le proxy reçoit le même format de requête, conserve `RODIUM_API_KEY` côté serveur et appelle Rodium. L'application ne contient alors aucun secret :
+Si le serveur privé exige une authentification, vous pouvez fournir une clé dans l'environnement de build avec `SCAN_API_KEY`. Cette clé doit rester limitée à un proxy contrôlé et ne doit pas être considérée comme un secret sûr dans une application mobile. Pour un modèle open source public ou un serveur Ollama protégé par réseau privé, laissez-la vide.
 
-flutter build appbundle --release \
-  --dart-define=RODIUM_PROXY_URL=https://votre-domaine.example/api/prescription-scan
+Le projet refuse maintenant de démarrer un scan sans `SCAN_API_URL` : aucun médicament, pourcentage ou résultat de démonstration n'est inventé.
 
-Le proxy doit retourner une réponse JSON compatible avec l'API Chat Completions, notamment `choices[0].message.content`. Il doit aussi limiter la taille des images, appliquer une authentification serveur si nécessaire et ne pas journaliser les images ni les ordonnances.
+Après validation humaine, la liste des médicaments est transmise à l'écran des pharmacies uniquement pour préparer la demande de contact. Les pharmacies sont filtrées par zone et par proximité (rayon par défaut de 10 km lorsque la position est disponible), selon leur statut ouvert/de garde. L'application ne prétend pas connaître les stocks et ne filtre pas les officines sur un médicament.
 
-Un APK ou un AAB de production ne doit jamais être construit avec `RODIUM_API_KEY`. Une clé incluse dans une application mobile peut être extraite.
+Chaque fiche peut ouvrir un éditeur de message WhatsApp prérempli : l'utilisateur vérifie ou corrige le texte, puis ouvre lui-même WhatsApp. L'envoi n'est jamais automatique. Le numéro `whatsappNumber` peut être renseigné dans Firestore ; à défaut, `phoneNumber` est utilisé.
 
 3. Exécution
 

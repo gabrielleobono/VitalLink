@@ -148,7 +148,13 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: AppRoutes.pharmacies,
-              builder: (context, state) => const PharmacyListScreen(),
+              builder: (context, state) => PharmacyListScreen(
+                medicines: (state.uri.queryParameters['medicines'] ?? '')
+                    .split('|')
+                    .map((medicine) => medicine.trim())
+                    .where((medicine) => medicine.isNotEmpty)
+                    .toList(),
+              ),
             ),
           ],
         ),
