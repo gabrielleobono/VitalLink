@@ -116,7 +116,9 @@ final filteredPharmaciesProvider = Provider<List<Pharmacy>>((ref) {
   }
 
   // Les pharmacies fermées et non de garde ne sont jamais affichées.
-  list = list.where((pharmacy) => pharmacy.isOpen || pharmacy.isOnDuty).toList();
+  list = list
+      .where((pharmacy) => pharmacy.isOpen || pharmacy.isOnDuty)
+      .toList();
 
   // Filtrage : Officines de garde confirmée uniquement
   if (filter == PharmacyFilter.onDutyOnly) {
