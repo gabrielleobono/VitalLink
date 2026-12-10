@@ -17,9 +17,7 @@ void main() async {
   configureFirestoreOfflinePersistence();
   await LocalNotificationsService.initialize();
   if (kDebugMode) {
-    // Permet aux numéros de test Firebase de fonctionner sur n'importe
-    // quel appareil de l'équipe, sans enregistrer l'empreinte SHA de
-    // chaque machine. Jamais actif en release (kDebugMode).
+    // Réservé à l'environnement de développement ; jamais actif en release.
     await FirebaseAuth.instance.setSettings(
       appVerificationDisabledForTesting: true,
     );

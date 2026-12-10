@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -77,6 +78,50 @@ class _ProfileBody extends ConsumerWidget {
   final DonorProfile? donor;
   final int alertsCount;
   final void Function(String feature) onComingSoon;
+
+  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer mon compte ?'),
+        content: const Text(
+          'Cette action est irréversible. Votre compte de connexion sera '
+          'supprimé définitivement. La suppression des données applicatives '
+          'associées est traitée séparément avec le serveur.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ref.read(phoneAuthControllerProvider).deleteAccount();
+      resetSession();
+      if (context.mounted) context.go(AppRoutes.login);
+    } on FirebaseAuthException catch (error) {
+      if (!context.mounted) return;
+      final message = error.code == 'requires-recent-login'
+          ? 'Pour votre sécurité, reconnectez-vous avant de supprimer votre compte.'
+          : 'La suppression du compte a échoué. Réessayez.';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('La suppression du compte a échoué.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -358,6 +403,14 @@ class _ProfileBody extends ConsumerWidget {
                 icon: Icons.info_outline,
                 label: 'À propos & Conditions',
                 onTap: () => onComingSoon('À propos & Conditions'),
+              ),
+              Divider(height: 1, color: palette.border),
+              _ProfileListTile(
+                icon: Icons.delete_forever_outlined,
+                label: 'Supprimer mon compte',
+                labelColor: AppColors.primary,
+                iconColor: AppColors.primary,
+                onTap: () => _deleteAccount(context, ref),
               ),
               Divider(height: 1, color: palette.border),
               _ProfileListTile(

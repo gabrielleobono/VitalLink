@@ -28,4 +28,8 @@ abstract class AuthRepository {
   Future<UserEntity> signInAnonymously();
 
   Future<void> signOut();
+
+  /// Supprime le compte Firebase de l'utilisateur connecté.
+  /// Peut échouer si Firebase exige une réauthentification récente.
+  Future<void> deleteAccount();
 }
