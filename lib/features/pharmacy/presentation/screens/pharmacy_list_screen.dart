@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -28,16 +29,32 @@ class _PharmacyListScreenState extends ConsumerState<PharmacyListScreen> {
     super.dispose();
   }
 
+  Future<void> _requestLocation() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      await Geolocator.openLocationSettings();
+    } else {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.deniedForever) {
+        await Geolocator.openAppSettings();
+      }
+    }
+    if (mounted) ref.invalidate(userPositionProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final pharmacies = ref.watch(filteredPharmaciesProvider);
     final activeFilter = ref.watch(pharmacyFilterProvider);
     final onDutyCount = ref
         .watch(allPharmaciesProvider)
-        .where((p) => p.isOnDuty)
+        .where((p) => p.isCurrentlyOnDuty)
         .length;
     final palette = context.palette;
     final profile = ref.watch(userProfileProvider).asData?.value;
+    final positionAsync = ref.watch(userPositionProvider);
     final cityLabel = profile != null && profile.city.isNotEmpty
         ? profile.city
         : 'votre secteur';
@@ -237,6 +254,43 @@ class _PharmacyListScreenState extends ConsumerState<PharmacyListScreen> {
             ),
           ),
           const SizedBox(height: 14),
+
+          if (!positionAsync.isLoading && positionAsync.asData?.value == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.softBlue,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      color: AppColors.tealPrimary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Activez votre position pour trier les pharmacies par proximité.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _requestLocation,
+                      child: const Text('Activer'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (!positionAsync.isLoading && positionAsync.asData?.value == null)
+            const SizedBox(height: 12),
 
           // Bannière Scan IA
           Padding(

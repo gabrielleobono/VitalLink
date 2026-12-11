@@ -106,23 +106,28 @@ final filteredPharmaciesProvider = Provider<List<Pharmacy>>((ref) {
   }).toList();
 
   if (userPos != null) {
+    // La position du téléphone comporte une incertitude. On évite donc
+    // d'exclure une pharmacie située juste à la limite du rayon, sans jamais
+    // laisser cette marge dépasser 500 m.
+    final accuracyMargin = userPos.accuracy.clamp(0.0, 500.0).toDouble();
+    final effectiveRadius = pharmacySearchRadiusInMeters + accuracyMargin;
     list = list
         .where(
           (pharmacy) =>
               pharmacy.distanceInMeters != null &&
-              pharmacy.distanceInMeters! <= pharmacySearchRadiusInMeters,
+              pharmacy.distanceInMeters! <= effectiveRadius,
         )
         .toList();
   }
 
   // Les pharmacies fermées et non de garde ne sont jamais affichées.
   list = list
-      .where((pharmacy) => pharmacy.isOpen || pharmacy.isOnDuty)
+      .where((pharmacy) => pharmacy.isOpen || pharmacy.isCurrentlyOnDuty)
       .toList();
 
   // Filtrage : Officines de garde confirmée uniquement
   if (filter == PharmacyFilter.onDutyOnly) {
-    list = list.where((p) => p.isOnDuty).toList();
+    list = list.where((p) => p.isCurrentlyOnDuty).toList();
   }
 
   // Filtrage par texte de recherche
@@ -140,8 +145,8 @@ final filteredPharmaciesProvider = Provider<List<Pharmacy>>((ref) {
     if (a.distanceInMeters != null && b.distanceInMeters != null) {
       return a.distanceInMeters!.compareTo(b.distanceInMeters!);
     }
-    if (a.isOnDuty && !b.isOnDuty) return -1;
-    if (!a.isOnDuty && b.isOnDuty) return 1;
+    if (a.isCurrentlyOnDuty && !b.isCurrentlyOnDuty) return -1;
+    if (!a.isCurrentlyOnDuty && b.isCurrentlyOnDuty) return 1;
     return a.name.compareTo(b.name);
   });
 

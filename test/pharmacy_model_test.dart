@@ -13,9 +13,7 @@ void main() {
         'longitude': 2.4354,
         'isOnDuty': true,
         'dutySchedule': '24h/24',
-        'isVerified': true,
         'services': ['Vaccination', 'Livraison'],
-        'availableMedicines': ['Paracetamol', 'Amoxicilline'],
       };
 
       final pharmacy = Pharmacy.fromMap(data, 'pharma_1');
@@ -24,7 +22,6 @@ void main() {
       expect(pharmacy.name, 'Pharmacie du Port');
       expect(pharmacy.isOnDuty, isTrue);
       expect(pharmacy.services, contains('Vaccination'));
-      expect(pharmacy.availableMedicines, contains('Amoxicilline'));
     });
 
     test(
@@ -40,9 +37,7 @@ void main() {
         expect(pharmacy.latitude, 0.0);
         expect(pharmacy.longitude, 0.0);
         expect(pharmacy.isOnDuty, isFalse);
-        expect(pharmacy.isVerified, isTrue);
         expect(pharmacy.services, isEmpty);
-        expect(pharmacy.availableMedicines, isEmpty);
       },
     );
 

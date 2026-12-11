@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class Pharmacy {
   final String id;
   final String name;
@@ -10,9 +12,9 @@ class Pharmacy {
   final bool isOpen;
   final bool isOnDuty;
   final String dutySchedule;
-  final bool isVerified;
+  final DateTime? dutyStart;
+  final DateTime? dutyEnd;
   final List<String> services;
-  final List<String> availableMedicines;
   final double? distanceInMeters;
   final String country;
   final String region;
@@ -29,9 +31,9 @@ class Pharmacy {
     this.isOpen = false,
     required this.isOnDuty,
     required this.dutySchedule,
-    this.isVerified = true,
+    this.dutyStart,
+    this.dutyEnd,
     this.services = const [],
-    this.availableMedicines = const [],
     this.distanceInMeters,
     this.country = '',
     this.region = '',
@@ -43,6 +45,14 @@ class Pharmacy {
       return '${distanceInMeters!.round()} m';
     }
     return '${(distanceInMeters! / 1000).toStringAsFixed(1)} km';
+  }
+
+  bool get isCurrentlyOnDuty {
+    if (!isOnDuty) return false;
+    final now = DateTime.now();
+    if (dutyStart != null && now.isBefore(dutyStart!)) return false;
+    if (dutyEnd != null && !now.isBefore(dutyEnd!)) return false;
+    return true;
   }
 
   factory Pharmacy.fromMap(Map<String, dynamic> map, String docId) {
@@ -58,14 +68,10 @@ class Pharmacy {
       isOpen: map['isOpen'] as bool? ?? (map['isOnDuty'] as bool? ?? false),
       isOnDuty: map['isOnDuty'] as bool? ?? false,
       dutySchedule: map['dutySchedule'] as String? ?? '',
-      isVerified: map['isVerified'] as bool? ?? true,
+      dutyStart: _parseDate(map['dutyStart']),
+      dutyEnd: _parseDate(map['dutyEnd']),
       services:
           (map['services'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
-      availableMedicines:
-          (map['availableMedicines'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],
@@ -86,9 +92,9 @@ class Pharmacy {
       'isOpen': isOpen,
       'isOnDuty': isOnDuty,
       'dutySchedule': dutySchedule,
-      'isVerified': isVerified,
+      'dutyStart': dutyStart,
+      'dutyEnd': dutyEnd,
       'services': services,
-      'availableMedicines': availableMedicines,
       'country': country,
       'region': region,
     };
@@ -107,12 +113,19 @@ class Pharmacy {
       isOpen: isOpen,
       isOnDuty: isOnDuty,
       dutySchedule: dutySchedule,
-      isVerified: isVerified,
+      dutyStart: dutyStart,
+      dutyEnd: dutyEnd,
       services: services,
-      availableMedicines: availableMedicines,
       distanceInMeters: distanceInMeters ?? this.distanceInMeters,
       country: country,
       region: region,
     );
+  }
+
+  static DateTime? _parseDate(Object? value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    return null;
   }
 }

@@ -18,7 +18,6 @@ void main() {
           longitude: 2.42,
           isOnDuty: true,
           dutySchedule: '24h/24',
-          isVerified: true,
           distanceInMeters: 400,
         );
 
