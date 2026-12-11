@@ -38,7 +38,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     final allPharmacies = ref.watch(filteredPharmaciesProvider);
     final onDutyPharmacies = allPharmacies
-        .where((p) => p.isOnDuty)
+        .where((p) => p.isCurrentlyOnDuty)
         .take(2)
         .toList();
 
@@ -332,7 +332,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         GestureDetector(
                           onTap: () => context.go(AppRoutes.pharmacies),
                           child: Text(
-                            'Voir tout (${allPharmacies.where((p) => p.isOnDuty).length})',
+                            'Voir tout (${allPharmacies.where((p) => p.isCurrentlyOnDuty).length})',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,

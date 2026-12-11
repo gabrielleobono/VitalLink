@@ -13,6 +13,7 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   final firestore = FirebaseFirestore.instance;
+  final now = DateTime.now();
 
   final pharmacies = [
     {
@@ -25,9 +26,9 @@ Future<void> main() async {
       'isOnDuty': true,
       'isOpen': true,
       'dutySchedule': 'Garde 24h/24 cette semaine',
-      'isVerified': true,
+      'dutyStart': Timestamp.fromDate(now.subtract(const Duration(hours: 2))),
+      'dutyEnd': Timestamp.fromDate(now.add(const Duration(hours: 22))),
       'services': ['Garde de nuit', 'Urgences', 'Conseil'],
-      'availableMedicines': <String>[],
     },
     {
       'name': 'Pharmacie des Palmiers',
@@ -39,9 +40,9 @@ Future<void> main() async {
       'isOnDuty': true,
       'isOpen': true,
       'dutySchedule': 'De garde jusqu\'à lundi 08h',
-      'isVerified': true,
+      'dutyStart': Timestamp.fromDate(now.add(const Duration(hours: 2))),
+      'dutyEnd': Timestamp.fromDate(now.add(const Duration(hours: 26))),
       'services': ['Garde', 'Oxygène', 'Premiers soins'],
-      'availableMedicines': <String>[],
     },
     {
       'name': 'Pharmacie de Deïdo',
@@ -53,9 +54,9 @@ Future<void> main() async {
       'isOnDuty': false,
       'isOpen': false,
       'dutySchedule': 'Fermée (reprise demain 08h)',
-      'isVerified': true,
+      'dutyStart': Timestamp.fromDate(now.subtract(const Duration(days: 1))),
+      'dutyEnd': Timestamp.fromDate(now.subtract(const Duration(hours: 2))),
       'services': ['Standard'],
-      'availableMedicines': <String>[],
     },
     {
       'name': 'Pharmacie de Bonamoussadi',
@@ -67,9 +68,7 @@ Future<void> main() async {
       'isOnDuty': true,
       'isOpen': true,
       'dutySchedule': 'Garde continue ce week-end',
-      'isVerified': true,
       'services': ['Garde 24h', 'Dépannage ordonnance'],
-      'availableMedicines': <String>[],
     },
     {
       'name': 'Pharmacie Bastos',
@@ -81,9 +80,9 @@ Future<void> main() async {
       'isOnDuty': true,
       'isOpen': true,
       'dutySchedule': 'Garde de nuit permanente',
-      'isVerified': true,
+      'dutyStart': Timestamp.fromDate(now.subtract(const Duration(hours: 1))),
+      'dutyEnd': Timestamp.fromDate(now.add(const Duration(hours: 8))),
       'services': ['Urgences 24h/24', 'Vaccination'],
-      'availableMedicines': <String>[],
     },
   ];
 
